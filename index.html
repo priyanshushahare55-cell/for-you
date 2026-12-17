@@ -1,0 +1,207 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Her garden</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A 3D flower garden at dusk. The camera spirals down, night falls and fireflies write a name in the sky. Drag to look around, tap to launch glowing petals, the words change in turn. Has pink lilies, soft music, a beating heart, a short letter, tap-to-reveal reasons and a final question, plus sky lanterns, shooting stars and wishes.">
+<style>
+:root{color-scheme:dark;--sky:#0b1030;--ink:#fff4d6;--glass:#0b1030b0;--edge:#fff4d655}
+html,body{height:100%}
+body{background:var(--sky);color:var(--ink);font:16px system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none}
+.bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;gap:8px;justify-content:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+input,button{font-size:16px;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:24px;padding:11px 16px}
+input{min-width:0;width:190px;text-align:center}
+#full{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 14px);margin:0;text-align:center;font:italic 400 22px Georgia,serif;text-shadow:0 0 12px #000a;pointer-events:none}
+#open{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;padding:16px 28px;font:italic 400 22px Georgia,serif}
+#letter{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);max-width:340px;margin:auto;padding:14px 18px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);font:italic 400 18px/1.6 Georgia,serif;text-align:center;pointer-events:none}
+#letter p{margin:0;opacity:0;transition:opacity .7s}
+#letter p.on{opacity:1}
+.card{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);max-width:340px;margin:auto;padding:14px 18px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);font:italic 400 19px/1.5 Georgia,serif;text-align:center}
+#reason{pointer-events:none}
+#ask p{margin:0 0 12px}
+#ask button{margin:0 6px;transition:transform .18s}
+#hint{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 48px);margin:0;text-align:center;font-size:14px;pointer-events:none;text-shadow:0 0 8px #000}
+#note{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 76px);max-width:340px;margin:auto;pointer-events:none}
+#msg{position:fixed;inset:40% 16px auto;text-align:center}
+</style>
+<h1 id="full">Nira Priyanshu Jannu Karki</h1>
+<p id="msg">Planting the garden…</p>
+<button id="open">Open your garden 🌸</button>
+<div id="letter" hidden><p>Nira,</p><p>you love pink lilies,</p><p>so I planted you a garden full of them.</p><p>These ones will never wilt.</p><p>My bacchu, my baby, my jaanu,</p><p>I love you.</p></div>
+<p id="hint" hidden>Tap the garden for my reasons. Catch a shooting star.</p>
+<div id="reason" class="card" hidden></div>
+<div id="note" class="card" hidden></div>
+<div id="ask" class="card" hidden><p id="q">Nira, will you be mine forever?</p><button id="yes">Yes 💗</button><button id="no">No</button></div>
+<div class="bar" hidden><button id="sound">Music off</button><button id="again">Replay</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const msg=document.getElementById('msg');
+const words=['Nira','my bacchu','my baby','my jaanu'];
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){msg.textContent='This browser could not show the 3D garden. Try opening it in Safari or Chrome.';return}
+msg.remove();
+const T=THREE,R=(a,b)=>a+Math.random()*(b-a),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(renderer.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.1,600);
+scene.fog=new T.FogExp2(0x000000,.016);
+const hemi=new T.HemisphereLight(0xffffff,0x223322,1),sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(20,25,10);scene.add(hemi,sun);
+const skyU={top:{value:new T.Color()},low:{value:new T.Color()}};
+scene.add(new T.Mesh(new T.SphereGeometry(300,32,16),new T.ShaderMaterial({uniforms:skyU,side:T.BackSide,depthWrite:false,fog:false,
+vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:'uniform vec3 top,low;varying float h;void main(){gl_FragColor=vec4(mix(low,top,smoothstep(0.,.55,h)),1.);}'})));
+const ground=(x,z)=>Math.sin(x*.12)*Math.cos(z*.1)*1.4+Math.pow(Math.hypot(x,z)/34,3)*3;
+const land=new T.PlaneGeometry(200,200,120,120);land.rotateX(-Math.PI/2);
+{const p=land.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,ground(p.getX(i),p.getZ(i)));land.computeVertexNormals()}
+scene.add(new T.Mesh(land,new T.MeshLambertMaterial({color:0x1f5a36})));
+function glow(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)}
+const tex=glow();
+const wind={value:0};
+function sway(m){m.onBeforeCompile=s=>{s.uniforms.wind=wind;s.vertexShader='uniform float wind;\n'+s.vertexShader.replace('#include <project_vertex>',
+`vec4 wp=instanceMatrix*vec4(transformed,1.);
+float k=max(position.y,0.)+.2;
+wp.x+=sin(wind*1.4+instanceMatrix[3][0]*.4+instanceMatrix[3][2]*.3)*.09*k;
+vec4 mvPosition=modelViewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`)};return m}
+function geo(v){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();return g}
+// petals: rings of curved blades. [count,length,width,lift,twist]
+function bloom(rings,curl=0){const v=[];for(const[n,len,w,lift,tw]of rings)for(let i=0;i<n;i++){
+ const a=i/n*6.283+tw,c=Math.cos(a),s=Math.sin(a),P=(t,side)=>{const r=len*t,y=lift*len*(t*t-curl*t*t*t*t),o=side*w*Math.sin(Math.PI*Math.min(t*.85+.08,1));return[c*r-s*o,y+Math.abs(side)*w*.25,s*r+c*o]};
+ for(let j=0;j<4;j++){const a0=j/4,a1=(j+1)/4;for(const[l,rr]of[[-1,0],[0,1]])v.push(...P(a0,l),...P(a1,l),...P(a1,rr),...P(a0,l),...P(a1,rr),...P(a0,rr))}}
+ return geo(v)}
+const kinds=[
+ bloom([[5,.55,.22,.5,0],[5,.42,.2,1,.6],[4,.28,.15,1.9,.2],[3,.16,.1,3,1]]),
+ bloom([[3,.42,.24,1.7,0],[3,.4,.22,1.9,1.05]]),
+ bloom([[14,.55,.09,.25,0]]),
+ bloom([[8,.6,.17,.6,0],[6,.38,.13,1.3,.4]]),
+ bloom([[3,.72,.21,1.7,0],[3,.68,.15,1.7,1.047]],.6)];
+const pals=[[0xe8385a,0xff6f91,0xc9184a],[0xffa62b,0xff6b6b,0xc77dff],[0xfff1f5,0xffd6e8,0xffe27a],[0xff8fd1,0x9d8cff,0xffb3c7],[0xff6fae,0xff9cc8,0xff4f97]];
+const small=innerWidth<700,N=small?170:250,L=small?900:1300,dummy=new T.Object3D(),col=new T.Color(),heads=[],tops=[];
+const stemG=new T.CylinderGeometry(.025,.04,1,5);stemG.translate(0,.5,0);
+const stems=new T.InstancedMesh(stemG,sway(new T.MeshLambertMaterial({color:0x3f9a5a})),N*4+L);
+const pollen=[];
+let si=0;
+kinds.forEach((g,k)=>{
+ const mat=sway(new T.MeshLambertMaterial({side:T.DoubleSide,emissive:0x000000}));
+ const n=k===4?L:N,m=new T.InstancedMesh(g,mat,n);heads.push(mat);
+ for(let i=0;i<n;i++){const a=R(0,6.283),r=2+Math.pow(Math.random(),.7)*32,x=Math.cos(a)*r,z=Math.sin(a)*r,y=ground(x,z),h=R(.5,1.7),s=R(.6,1.3);
+  dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(s,h,s);dummy.updateMatrix();stems.setMatrixAt(si++,dummy.matrix);
+  dummy.position.y=y+h;dummy.scale.setScalar(s);dummy.rotation.set(R(-.25,.25),R(0,6.3),R(-.25,.25));dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
+  if(k===4)for(let j=0;j<3;j++)pollen.push(x+R(-.09,.09)*s,y+h+.3*s,z+R(-.09,.09)*s);col.setHex(pals[k][i%3]);m.setColorAt(i,col);tops.push(x,y+h+.15,z)}
+ scene.add(m)});
+scene.add(stems);
+const G=small?14000:30000,grass=new T.InstancedMesh(geo([-.04,0,0,.04,0,0,.02,.8,.05]),sway(new T.MeshLambertMaterial({color:0x2f8048,side:T.DoubleSide})),G);
+for(let i=0;i<G;i++){const a=R(0,6.283),r=Math.sqrt(Math.random())*40,x=Math.cos(a)*r,z=Math.sin(a)*r;dummy.position.set(x,ground(x,z),z);dummy.rotation.set(R(-.2,.2),R(0,6.3),R(-.2,.2));dummy.scale.setScalar(R(.5,1.3));dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix)}
+scene.add(grass);
+function points(arr,color,size,opacity){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(arr),3));const p=new T.Points(g,new T.PointsMaterial({color,size,map:tex,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,fog:false}));p.frustumCulled=false;scene.add(p);return p}
+points(pollen,0xffc24a,.11,.9);
+const nightGlow=points(tops,0xff9ad5,.9,0);
+const st=[];for(let i=0;i<1500;i++){const a=R(0,6.283),e=R(.05,1.5);st.push(Math.cos(a)*Math.cos(e)*250,Math.sin(e)*250,Math.sin(a)*Math.cos(e)*250)}
+const stars=points(st,0xffffff,2,0);
+const moon=new T.Sprite(new T.SpriteMaterial({map:tex,color:0xfff2c4,fog:false,transparent:true}));scene.add(moon);
+// fireflies
+const F=1100,home=[],goal=new Float32Array(F*3),seed=Array.from({length:F},()=>R(0,100));
+for(let i=0;i<F;i++)home.push(R(-20,20),R(.8,6),R(-20,20));
+const flies=points(home,0xffd966,.42,1),cores=points(home,0xfffbe0,.13,1);
+cores.geometry.dispose();cores.geometry=flies.geometry;
+let lit=0;
+const aim=new Float32Array(F*3);let shown=-1;
+function heart(){for(let i=0;i<F-150;i++){const a=i/(F-150)*6.283*3,k=i%3===0?Math.sqrt(Math.random()):R(.93,1.03),s=Math.sin(a);aim[i*3]=16*s*s*s/48*k;aim[i*3+1]=(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/48*k}}
+function write(word){const c=document.createElement('canvas');c.width=600;c.height=200;const g=c.getContext('2d'),t=word;let s=130;const f=()=>g.font=`italic 700 ${s}px Georgia,serif`;f();while(g.measureText(t).width>560&&s>30){s-=4;f()}
+ g.textAlign='center';g.textBaseline='middle';g.fillText(t,300,100);const d=g.getImageData(0,0,600,200).data,p=[];
+ for(let y=0;y<200;y+=4)for(let x=0;x<600;x+=4)if(d[(y*600+x)*4+3]>128)p.push([(x-300)/600,(100-y)/600]);
+ p.sort(()=>Math.random()-.5);lit=F-150;for(let i=0;i<lit;i++){const q=p[i%p.length];aim[i*3]=q[0];aim[i*3+1]=q[1]}}
+// petal bursts
+const B=900,bp=new Float32Array(B*3).fill(-99),bv=new Float32Array(B*3),burst=points(Array.from(bp),0xff7ab8,.5,.95);let bn=0;
+function launch(v){for(let i=0;i<150;i++){const k=bn++%B,a=R(0,6.283),e=R(-1,1),s=R(2,6);burst.geometry.attributes.position.setXYZ(k,v.x,v.y,v.z);bv.set([Math.cos(a)*s*Math.cos(e),Math.sin(e)*s+2,Math.sin(a)*s*Math.cos(e)],k*3)}}
+let ac=null,out=null,timer=0,step=0,muted=false;
+const openBtn=document.getElementById('open'),bar=document.querySelector('.bar'),sound=document.getElementById('sound'),letter=document.getElementById('letter'),lines=[...letter.children];
+function note(f,at,len,vol){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.04);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g);g.connect(out);o.start(at);o.stop(at+len)}
+// an original slow arpeggio over four chords
+const chords=[[261.6,329.6,392,523.3],[220,261.6,329.6,440],[174.6,261.6,349.2,440],[196,293.7,392,493.9]];
+function play(){const c=chords[Math.floor(step/8)%4],at=ac.currentTime+.05;if(step%8===0)note(c[0]/2,at,3.6,.12);note(c[[0,1,2,3,2,1,2,1][step%8]]*(step%16>11?2:1),at,1.6,.09);step++}
+function music(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();ac.resume();out=ac.createGain();const d=ac.createDelay(),fb=ac.createGain();d.delayTime.value=.34;fb.gain.value=.35;out.connect(ac.destination);out.connect(d);d.connect(fb);fb.connect(d);d.connect(ac.destination);timer=setInterval(play,430)}
+openBtn.onclick=()=>{openBtn.hidden=true;bar.hidden=false;started=true;t0=null;music();sound.hidden=!ac};
+sound.onclick=()=>{muted=!muted;sound.textContent=muted?'Music on':'Music off';muted?ac.suspend():ac.resume()};
+const hint=document.getElementById('hint'),reasonBox=document.getElementById('reason'),ask=document.getElementById('ask'),no=document.getElementById('no'),yes=document.getElementById('yes'),q=document.getElementById('q');
+const reasons=['your smile, which fixes my whole day','the way you say my name','how cute you sound when you are a little angry','how you care about the little things','you feel like home to me','because you are you, my jaanu'];
+let found=0,ready=false,said=false,party=0;
+function reveal(){if(!ready||said||!ask.hidden)return;
+ if(found<reasons.length){reasonBox.hidden=false;reasonBox.textContent='Reason '+(found+1)+': '+reasons[found];found++}else if(found===reasons.length){reasonBox.hidden=false;reasonBox.textContent=promises;found++}else{reasonBox.hidden=true;ask.hidden=false}}
+function dodge(e){e.preventDefault();no.style.transform=`translate(${R(-60,60)}px,${R(-150,-40)}px)`}
+no.addEventListener('pointerenter',dodge);no.addEventListener('pointerdown',dodge);no.onclick=dodge;
+yes.onclick=()=>{said=true;q.textContent='Forever it is. I love you, Nira. 💗';yes.hidden=no.hidden=true;let n=0;clearInterval(party);party=setInterval(()=>{launch(new T.Vector3(R(-9,9),R(4,13),R(-9,9)));if(++n>24)clearInterval(party)},250)};
+function reset(){noteBox.hidden=true;lit0=null;found=0;said=false;clearInterval(party);ask.hidden=reasonBox.hidden=true;yes.hidden=no.hidden=false;no.style.transform='';q.textContent='Nira, will you be mine forever?'}
+const noteBox=document.getElementById('note');let noteTimer=0;
+function note2(text){noteBox.textContent=text;noteBox.hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>noteBox.hidden=true,5000)}
+const promises='My promises: I will always listen, even when you are a little angry. I will bring you lilies. I will choose you, every single day.';
+const wishes=['I wish to see you smile every day.','I wish for a thousand more evenings with you.','I wish you never feel alone.','I wish all your dreams come true, and I get to watch.'];
+let wish=0;
+// shooting star
+const star=new T.Group();for(let i=0;i<14;i++){const s=new T.Sprite(new T.SpriteMaterial({map:tex,color:0xfff6d0,transparent:true,opacity:1-i/15,depthWrite:false,blending:T.AdditiveBlending,fog:false}));s.scale.setScalar(.7*(1-i/18));s.position.set(i*.16,i*.06,0);star.add(s)}star.visible=false;scene.add(star);
+// sky lanterns
+const lc=document.createElement('canvas');lc.width=lc.height=64;{const g=lc.getContext('2d');g.fillStyle='rgba(255,150,60,.25)';g.beginPath();g.arc(32,32,30,0,7);g.fill();g.fillStyle='#ffb14a';g.beginPath();g.moveTo(20,16);g.quadraticCurveTo(32,6,44,16);g.lineTo(40,46);g.lineTo(24,46);g.fill();g.fillStyle='#fff3b0';g.fillRect(27,40,10,6)}
+const lm=new T.SpriteMaterial({map:new T.CanvasTexture(lc),transparent:true,depthWrite:false,fog:false});
+const lanterns=Array.from({length:45},()=>{const s=new T.Sprite(lm),a=R(0,6.283),r=R(8,28);s.scale.setScalar(R(1,2));s.userData={x:Math.cos(a)*r,z:Math.sin(a)*r,o:R(0,30),v:R(.8,1.6)};s.visible=false;scene.add(s);return s});
+let lit0=null,passing=0;
+const near=(o,x,y)=>{const v=o.position.clone().project(cam);return Math.hypot((v.x+1)/2*innerWidth-x,(1-v.y)/2*innerHeight-y)<48};
+function catches(x,y){if(!started)return false;
+ if(star.visible&&near(star,x,y)){lit0=passing;star.visible=false;launch(star.position);note2(wishes[wish++%wishes.length]);return true}
+
+ return false}
+let started=false,t0=null,drag=0,tilt=0,down=null;
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,d:0};el.setPointerCapture(e.pointerId)});
+el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down.d+=Math.abs(dx)+Math.abs(dy);down.x=e.clientX;down.y=e.clientY;drag-=dx*.006;tilt=Math.max(-3,Math.min(10,tilt+dy*.03))});
+el.addEventListener('pointerup',e=>{if(down&&down.d<10&&!catches(e.clientX,e.clientY)){const v=new T.Vector3(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,.5).unproject(cam).sub(cam.position).normalize();launch(v.multiplyScalar(14).add(cam.position));reveal()}down=null});
+document.getElementById('again').onclick=()=>{t0=null;drag=tilt=0;reset()};
+function size(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+write(words[0]);goal.set(aim);shown=0;
+const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
+const mix=(u,a,b,k)=>u.setHex(a).lerp(col.setHex(b),k);
+const look=new T.Vector3(),fwd=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),mid=new T.Vector3();
+let last=0;
+function frame(ms){
+ const now=ms/1000,dt=Math.min(.05,now-last);last=now;if(t0===null)t0=now;
+ const t=!started?0:still?now-t0+30:now-t0,dive=ease(t/11),night=ease((t-3)/9),form=ease((t-10)/3);
+ wind.value=still?0:now;
+ const since=started?t-10:0,slot=Math.floor(Math.max(0,since)/4.5),w=slot<4?slot:slot<6?4:0;
+ if(w!==shown){shown=w;w===4?heart():write(words[w])}
+ const post=since-20;ready=post>6;letter.hidden=post<0||found>0;
+ hint.hidden=!ready||found>0;lines.forEach((l,i)=>l.classList.toggle('on',post>i*.8))
+ for(let i=0;i<F*3;i++)goal[i]+=(aim[i]-goal[i])*Math.min(1,dt*3);
+ const a=dive*5+drag+(still?0:Math.sin(now*.12)*.25),r=45-28*dive,h=34-28*dive+tilt*dive;
+ cam.position.set(Math.cos(a)*r,Math.max(h,ground(Math.cos(a)*r,Math.sin(a)*r)+2),Math.sin(a)*r);
+ look.set(0,1+5*ease((t-8)/4),0);cam.lookAt(look);
+ mix(skyU.top.value,0x6a7fd0,0x050822,night);mix(skyU.low.value,0xffb27a,0x2a2260,night);
+ scene.fog.color.copy(skyU.low.value);
+ mix(hemi.color,0xffe2c4,0x8f9cff,night);hemi.intensity=1-.3*night;mix(sun.color,0xffc58a,0x9fb4ff,night);sun.intensity=.9-.45*night;
+ heads.forEach((m,k)=>m.emissive.setHex([0x3a0818,0x2a1208,0x22222a,0x1c0a3a,0x4a0c2a][k]).multiplyScalar(night));
+ nightGlow.material.opacity=night*(.22+.06*Math.sin(now*1.5));stars.material.opacity=night;
+ moon.position.set(Math.cos(a+3.5)*180,20+55*night,Math.sin(a+3.5)*180);moon.scale.setScalar(34);moon.material.opacity=night;
+ // words sit in front of the camera
+ cam.getWorldDirection(fwd);right.crossVectors(fwd,cam.up).normalize();up.crossVectors(right,fwd);
+ const D=12,vh=2*D*Math.tan(Math.PI/6),wide=Math.min(vh*cam.aspect*1.0,14)*(shown===4?1+.07*Math.pow(Math.max(0,Math.sin(now*4.5)),6):1);
+ mid.copy(cam.position).addScaledVector(fwd,D).addScaledVector(up,vh*.17);
+ const p=flies.geometry.attributes.position;
+ for(let i=0;i<F;i++){const s=seed[i],m=still?0:now;
+  let x=home[i*3]+Math.sin(m*.4+s)*1.5,y=home[i*3+1]+Math.sin(m*.7+s*2)*.6,z=home[i*3+2]+Math.cos(m*.35+s)*1.5;
+  if(i<lit){const k=ease(form*1.6-(s%1)*.6),gx=goal[i*3]*wide+Math.sin(m*2+s)*.025,gy=goal[i*3+1]*wide+Math.cos(m*2.3+s)*.025;
+   x+=(mid.x+right.x*gx+up.x*gy-x)*k;y+=(mid.y+right.y*gx+up.y*gy-y)*k;z+=(mid.z+right.z*gx+up.z*gy-z)*k}
+  p.setXYZ(i,x,y,z)}
+ p.needsUpdate=true;
+ flies.material.opacity=.35+.4*night;flies.material.size=.42-.2*form;cores.material.size=.13-.02*form;
+ const q=burst.geometry.attributes.position;
+ for(let i=0;i<B;i++){bv[i*3+1]-=2.5*dt;for(let j=0;j<3;j++)bv[i*3+j]*=1-.6*dt;q.setXYZ(i,q.getX(i)+bv[i*3]*dt,q.getY(i)+bv[i*3+1]*dt,q.getZ(i)+bv[i*3+2]*dt)}
+ q.needsUpdate=true;
+ const place=(o,px,py)=>o.position.copy(cam.position).addScaledVector(fwd,D).addScaledVector(right,px*wide).addScaledVector(up,py*vh);
+const c=(t-14)%9;passing=Math.floor((t-14)/9);star.visible=started&&c>=0&&c<4&&passing!==lit0;
+ if(star.visible){place(star,.55-c*.27,.36-c*.035);star.quaternion.copy(cam.quaternion)}
+ lanterns.forEach(s=>{const u=s.userData,age=t-28;s.visible=started&&age>u.o*.3;if(s.visible){const y=((age*u.v+u.o)%30);s.position.set(u.x+Math.sin(now*.5+u.o),y+1,u.z)}});
+ renderer.render(scene,cam);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
